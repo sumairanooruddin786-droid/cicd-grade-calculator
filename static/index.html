@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Grade Calculator</title>
+<link href="https://fonts.googleapis.com/css2?family=Kalam:wght@700&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root { --board:#1f4d3f; --chalk:#f4f7f2; --yellow:#ffd966; --paper:#fffdf6; --ink:#1d2b26; --red:#c8364a; }
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100vh; background:var(--board); color:var(--chalk); font-family:Nunito,sans-serif; padding:32px 16px; }
+  main { max-width:920px; margin:auto; }
+  h1 { font-family:Kalam,cursive; font-size:clamp(2.2rem,6vw,3.5rem); margin:0; color:var(--yellow); }
+  .layout { display:grid; grid-template-columns:1.3fr 1fr; gap:28px; margin-top:28px; align-items:start; }
+  .row { display:grid; grid-template-columns:2fr 1fr 1fr 40px; gap:8px; margin-bottom:10px; }
+  input { width:100%; min-width:0; padding:11px; font:inherit; color:var(--chalk); background:transparent; border:2px dashed #ffffff66; border-radius:8px; }
+  input::placeholder { color:#ffffff99; }
+  input:focus, button:focus-visible { outline:3px solid var(--yellow); }
+  button { font:inherit; font-weight:700; cursor:pointer; border-radius:8px; padding:11px 18px; border:2px solid var(--chalk); background:transparent; color:var(--chalk); }
+  .remove { padding:0; border:0; font-size:1.4rem; }
+  .primary { background:var(--yellow); border-color:var(--yellow); color:var(--ink); margin-left:8px; }
+  #error { color:#ffc2cb; min-height:1.5em; }
+  .card { background:var(--paper); color:var(--ink); border-radius:4px; padding:24px; box-shadow:8px 10px 0 #00000040; }
+  .stamp { width:130px; height:130px; margin:0 auto 12px; border:6px double var(--red); border-radius:50%; display:grid; place-items:center; color:var(--red); font:700 3.6rem Kalam,cursive; transform:rotate(-10deg); }
+  .percent { text-align:center; font-weight:700; }
+  table { width:100%; border-collapse:collapse; }
+  td { padding:8px 0; border-bottom:1px solid #1d2b2622; }
+  td:not(:first-child) { text-align:right; }
+  @media (max-width:700px) { .layout { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Grade Calculator</h1>
+  <p>Apne subjects ke marks likhein aur result card dekhein.</p>
+  <div class="layout">
+    <section>
+      <div id="rows"></div>
+      <button id="add">Add subject</button>
+      <button id="calc" class="primary">Calculate grade</button>
+      <p id="error" role="alert"></p>
+    </section>
+    <section class="card" aria-live="polite">
+      <div class="stamp" id="grade">?</div>
+      <p class="percent" id="percent">Result yahan aayega</p>
+      <table id="table"></table>
+    </section>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+
+function addRow(name = "") {
+  const row = document.createElement("div");
+  row.className = "row";
+  row.innerHTML = `<input class="name" placeholder="Subject" aria-label="Subject">
+    <input class="obtained" type="number" placeholder="Marks" aria-label="Obtained marks">
+    <input class="total" type="number" value="100" aria-label="Total marks">
+    <button class="remove" aria-label="Remove subject">×</button>`;
+  row.querySelector(".name").value = name;
+  row.querySelector(".remove").onclick = () => row.remove();
+  $("rows").appendChild(row);
+}
+
+async function calculate() {
+  $("error").textContent = "";
+  const rows = [...document.querySelectorAll(".row")];
+  const value = (row, cls) => row.querySelector(cls).value.trim();
+  if (!rows.length || rows.some(r => !value(r, ".name") || !value(r, ".obtained") || !value(r, ".total"))) {
+    $("error").textContent = "Har subject ka naam, marks aur total likhein.";
+    return;
+  }
+  const subjects = rows.map(r => ({ name: value(r, ".name"), obtained: +value(r, ".obtained"), total: +value(r, ".total") }));
+  try {
+    const res = await fetch("/api/calculate", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ subjects }) });
+    const data = await res.json();
+    if (!res.ok) throw new Error(typeof data.detail === "string" ? data.detail : "Input check karein.");
+    $("grade").textContent = data.grade;
+    $("percent").textContent = `Overall: ${data.percentage}%`;
+    $("table").replaceChildren();
+    data.subjects.forEach(s => {
+      const tr = $("table").insertRow();
+      [s.name, s.percentage + "%", s.grade].forEach(t => tr.insertCell().textContent = t);
+    });
+  } catch (e) {
+    $("error").textContent = e.message;
+  }
+}
+
+$("add").onclick = () => addRow();
+$("calc").onclick = calculate;
+["English", "Maths", "Python"].forEach(addRow);
+</script>
+</body>
+</html>
