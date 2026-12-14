@@ -1,6 +1,6 @@
 """Grade calculation logic."""
 
-GRADE_SCALE = [(85, "A+"), (70, "A"), (60, "B"), (50, "C"), (40, "D")]
+GRADE_SCALE = [(80, "A+"), (70, "A"), (60, "B"), (50, "C"), (40, "D")]
 
 
 def percentage(obtained: float, total: float) -> float:
